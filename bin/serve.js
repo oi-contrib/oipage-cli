@@ -6,6 +6,7 @@ const packageValue = require("../package.json");
 const network = require("./tools/network.js");
 const mimeTypes = require("./data/mimeTypes.json");
 const resolveImportFactory = require("./tools/resolveImport.js");
+const { replaceInCode } = require("./tools/moduleForm.js");
 const openBrowser = require("./tools/openBrowser.js");
 const { doIntercept } = require("./intercept.js");
 const proxy = require("./proxy.js");
@@ -65,6 +66,28 @@ module.exports = function (config) {
     const gzip = "gzip" in config.devServer ? config.devServer.gzip : false;
     const port = +config.devServer.port; // 端口号
     const basePath = resolve((/^\./.test(config.devServer.baseUrl)) ? join(process.cwd(), config.devServer.baseUrl) : config.devServer.baseUrl); // 服务器根路径
+
+    // 模块导出条件（对齐打包器的默认顺序）
+    const conditions = Array.isArray(config.devServer.conditions) && config.devServer.conditions.length
+        ? config.devServer.conditions
+        : ["browser", "import", "default"];
+
+    // 类似 webpack DefinePlugin 的文本替换，false 表示关闭
+    const define = config.devServer.define === false ? {} : Object.assign({
+        "process.env.NODE_ENV": "\"development\""
+    }, config.devServer.define || {});
+
+    // 只在代码区替换，不误伤字符串与注释
+    const applyDefine = content => {
+        const keys = Object.keys(define);
+        if (!keys.length) return content;
+
+        let result = content;
+        for (const key of keys) result = replaceInCode(result, key, define[key] + "");
+        return result;
+    };
+
+    resolveImportFactory.configure({ conditions });
 
     const name = (config.name || "OIPage") + "-http-server";
     const version = config.version || packageValue.version;
@@ -245,6 +268,11 @@ module.exports = function (config) {
                             }
                         }
 
+                    }
+
+                    // 类似 DefinePlugin 的替换，只对 js 文本生效
+                    if (fileType === "application/javascript") {
+                        source = applyDefine(source + "");
                     }
 
                     sendType = "Read";
