@@ -1,5 +1,5 @@
 const { join, resolve, sep } = require("path");
-const { existsSync, lstatSync, statSync, createReadStream } = require("fs");
+const { existsSync, lstatSync, statSync, createReadStream, readFileSync } = require("fs");
 const { createServer } = require('http');
 const { gzipSync, createGzip } = require("zlib");
 const packageValue = require("../package.json");
@@ -215,6 +215,10 @@ module.exports = function (config) {
                 // 2025年12月5日 于南京
                 let isXHR = headers["sec-fetch-dest"] === "empty";
 
+                // 是否是 CommonJS / UMD 门面请求（由 import 改写时追加）
+                // 2026年11月25日 于南京
+                const isCjsShim = /(^|&)oipage=cjs($|&)/.test(query);
+
                 let dotName = (filePath.match(/\.([^.]+)$/) || [])[1] || "";
                 let fileType = mimeTypes[dotName]; // 文件类型
                 let fileInfo = statSync(filePath);
@@ -233,7 +237,7 @@ module.exports = function (config) {
 
                     // 与if-none-match配合使用，做缓存验证
                     // ETag 包含 gzip 标志，确保 gzip 配置变化时缓存正确失效
-                    'ETag': '"' + fileInfo.mtime.getTime() + (gzip ? '-gz' : '') + '"',
+                    'ETag': '"' + fileInfo.mtime.getTime() + (gzip ? '-gz' : '') + (isCjsShim ? '-cjs' : '') + '"',
 
                     // 告知代理/缓存：响应内容会根据 Accept-Encoding 不同而变化
                     'Vary': 'Accept-Encoding'
@@ -269,15 +273,41 @@ module.exports = function (config) {
                 let acceptEncoding = headers["accept-encoding"] || "";
                 let shouldGzip = gzip && /\bgzip\b/.test(acceptEncoding) && compressibleTypes.has(fileType);
 
+                // CommonJS / UMD 门面：把 module.exports 包成 ESM 的默认导出
+                // 这样 `import { x } from "pkg"` 在改写后可以从默认导出上解构
+                // 2026年11月25日 于南京
+                if (isCjsShim) {
+                    sendType = "Read";
+
+                    let code = readFileSync(filePath, "utf8");
+                    code = applyDefine(code);
+
+                    let body = "let module = { exports: {} };\nlet exports = module.exports;\n" + code + "\nexport default module.exports;\n";
+
+                    if (shouldGzip && compressibleTypes.has(fileType)) {
+                        responseHeader['Content-Encoding'] = 'gzip';
+                        body = gzipSync(Buffer.from(body));
+                    }
+
+                    response.writeHead(200, responseHeader);
+                    response.write(body);
+                    response.end();
+
+                    console.log("<i> \x1b[1m\x1b[32m[" + name + "] " + sendType + " CJS File: " + url + '\x1b[0m ' + new Date().toLocaleString() + (shouldGzip ? " \x1b[33m\x1b[1mgzip\x1b[0m" : "") + " " + rawIp);
+                    return;
+                }
+
                 // 如果文件小于1M且不是二进制，认为不大，直接读取
                 // 如果是二进制文件，即使小于10M也使用流（避免不必要的加载器处理和import解析）
                 if (fileInfo.size < 10 * 1024 * 1024 && !isBinary(filePath)) {
-                    let { source, resolveImport } = resolveImportFactory(basePath, filePath, entry, isWebsite ? websiteIntercept : config.devServer.intercept, urlArray[1] === "download", isWebsite)
+                    const isDownload = query.split("&").includes("download");
+
+                    let { source, resolveImport } = resolveImportFactory(basePath, filePath, entry, isWebsite ? websiteIntercept : config.devServer.intercept, isDownload, isWebsite)
 
                     // 只处理非下载文件
                     // 过大的也不进行处理
                     // （对website无效）
-                    if (urlArray[1] !== "download") {
+                    if (!isDownload) {
                         let loaders = isWebsite ? websiteLoader : config.module;
 
                         for (let i = 0; i < loaders.rules.length; i++) {
