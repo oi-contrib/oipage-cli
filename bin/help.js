@@ -28,6 +28,14 @@ module.exports = function () {
         是否开启gzip（默认true表示开启）
 
 【2】oipage-cli notebook 快速笔记
+    oipage-cli notebook
+        列出分类与用法
+    oipage-cli notebook [分类]
+        查看某一类的全部命令，如 git、mysql、docker、nginx 等
+    oipage-cli notebook [关键词]
+        按关键词搜，命令和说明都搜，如：oipage-cli notebook 端口
+    oipage-cli notebook all
+        全部打印出来
 
 【3】oipage-cli disk 磁盘操作
     --force|-f 

@@ -1,0 +1,185 @@
+/* ============================================================
+   notebook 数据：常用但记不住的命令
+   每条为 [命令, 说明]，说明尽量短，方便一行读完
+   ============================================================ */
+
+module.exports = [
+    {
+        key: "linux",
+        title: "Linux",
+        aliases: ["linux", "ubuntu", "centos", "debian", "shell", "服务器"],
+        note: "进程、端口、文件、磁盘、权限、服务",
+        items: [
+            ["lsof -i :[端口]", "查占用这个端口的进程"],
+            ["ps aux | grep [关键字]", "按关键字查进程"],
+            ["kill -9 [PID]", "强制结束进程"],
+            ["top -p [PID]", "盯住单个进程的资源占用"],
+            ["free -h", "看内存用了多少"],
+            ["df -h", "看磁盘剩余空间"],
+            ["du -sh *", "看当前目录各项占多大"],
+            ["tar -czf [包].tar.gz [目录]", "打包并 gzip 压缩"],
+            ["tar -xzf [包].tar.gz", "解压 tar.gz"],
+            ["chmod 755 [文件]", "改权限：可读可写可执行"],
+            ["chown -R [用户]:[组] [目录]", "递归改归属"],
+            ["ln -s [源] [链接]", "建软链接"],
+            ["find . -name \"*.log\" -mtime +7", "找 7 天前的日志"],
+            ["grep -rn \"[关键字]\" [目录]", "递归搜文件内容"],
+            ["sed -n '10,20p' [文件]", "只看第 10 到 20 行"],
+            ["tail -f [日志]", "实时跟日志"],
+            ["nohup [命令] > out.log 2>&1 &", "后台跑，输出留在日志里"],
+            ["ssh -p [端口] [用户]@[主机]", "远程登录"],
+            ["scp [文件] [用户]@[主机]:[路径]", "传文件到远端"],
+            ["systemctl status [服务]", "看服务状态"],
+            ["journalctl -u [服务] -f", "实时跟服务日志"],
+            ["crontab -e", "编辑定时任务"]
+        ]
+    },
+    {
+        key: "mac",
+        title: "macOS",
+        aliases: ["mac", "macos", "osx", "darwin", "苹果"],
+        note: "访达、剪贴板、Homebrew、launchd、系统设置",
+        items: [
+            ["lsof -i :[端口]", "查端口占用（和 Linux 一样）"],
+            ["open .", "用访达打开当前目录"],
+            ["open -a \"Google Chrome\" [文件]", "指定某个应用打开"],
+            ["pbcopy < [文件]", "把文件内容复制到剪贴板"],
+            ["pbpaste > [文件]", "把剪贴板内容写进文件"],
+            ["brew install [包]", "装命令行工具"],
+            ["brew services list", "看 brew 管着的后台服务"],
+            ["mdfind [关键字]", "全盘快速搜文件"],
+            ["launchctl list | grep [关键字]", "看 launchd 服务"],
+            ["sudo lsof -i -P | grep LISTEN", "看所有监听中的端口"],
+            ["sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder", "刷新 DNS 缓存"],
+            ["defaults write [域] [键] -bool true", "改应用偏好设置"],
+            ["xattr -d com.apple.quarantine [文件]", "去掉下载文件的隔离标记"],
+            ["softwareupdate -l", "查系统更新"]
+        ]
+    },
+    {
+        key: "windows",
+        title: "Windows",
+        aliases: ["windows", "win", "cmd", "powershell", "微软"],
+        note: "cmd 为主，个别注明 PowerShell",
+        items: [
+            ["netstat -ano | findstr :[端口]", "查端口和对应 PID"],
+            ["tasklist | findstr [关键字]", "按关键字查进程"],
+            ["taskkill /PID [PID] /F", "强制结束进程"],
+            ["dir /a", "列目录，含隐藏项"],
+            ["type [文件]", "看文件内容"],
+            ["where [命令]", "查命令装在哪个路径"],
+            ["findstr /s /i \"[关键字]\" *.*", "递归搜文件内容"],
+            ["ipconfig /all", "看本机网络配置"],
+            ["set", "看当前环境变量"],
+            ["setx [变量] [值]", "永久写环境变量"],
+            ["mklink /D [链接] [目标]", "建目录软链，需管理员"],
+            ["robocopy [源] [目标] /MIR", "镜像同步，会删目标多余文件"],
+            ["sfc /scannow", "扫系统文件并尝试修复"],
+            ["chkdsk C: /f", "检查修复磁盘，需重启"],
+            ["winget install [包]", "装软件"],
+            ["powershell -c \"Get-Process | Sort CPU -desc | Select -First 5\"", "看 CPU 前五的进程"],
+            ["cls", "清屏"]
+        ]
+    },
+    {
+        key: "mysql",
+        title: "MySQL",
+        aliases: ["mysql", "sql", "数据库", "db"],
+        note: "登录、表结构、查询、备份、权限",
+        items: [
+            ["mysql -u [用户] -p -h [主机] -P [端口]", "登录，回车后再输密码"],
+            ["show databases;", "列出所有库"],
+            ["use [库];", "切换到某个库"],
+            ["show tables;", "列出当前库的表"],
+            ["desc [表];", "看表结构"],
+            ["select * from [表] limit 10;", "看前 10 行"],
+            ["select count(*) from [表];", "统计行数"],
+            ["explain [SQL];", "看这条 SQL 的执行计划"],
+            ["show processlist;", "看当前有哪些连接"],
+            ["kill [连接ID];", "断开某个连接"],
+            ["show variables like '%[关键字]%';", "查配置项"],
+            ["show index from [表];", "看表上的索引"],
+            ["show create table [表]\\G", "看完整建表语句"],
+            ["create database [库] default charset utf8mb4;", "建库，字符集用 utf8mb4"],
+            ["alter table [表] add [列] [类型];", "给表加字段"],
+            ["mysqldump -u [用户] -p [库] > [文件].sql", "导出整个库"],
+            ["mysql -u [用户] -p [库] < [文件].sql", "导入 sql 文件"],
+            ["grant all on [库].* to '[用户]'@'%';", "给用户授权"],
+            ["truncate table [表];", "清空表，不可回滚"]
+        ]
+    },
+    {
+        key: "git",
+        title: "Git",
+        aliases: ["git", "版本", "提交", "分支"],
+        note: "提交、分支、撤销、同步、排查",
+        items: [
+            ["git clone [地址]", "克隆仓库"],
+            ["git status", "看当前改动"],
+            ["git add .", "暂存全部改动"],
+            ["git commit -m \"说明\"", "提交"],
+            ["git commit --amend -m \"说明\"", "改上一条提交的信息"],
+            ["git log --oneline --graph --all", "看提交和分支图"],
+            ["git diff", "看还没暂存的改动"],
+            ["git diff --staged", "看已暂存的改动"],
+            ["git switch -c [分支]", "建并切到新分支"],
+            ["git checkout -b [分支]", "同上，旧写法"],
+            ["git branch -a", "看本地与远程分支"],
+            ["git merge [分支]", "把分支合并进来"],
+            ["git rebase [分支]", "变基到某个分支"],
+            ["git stash", "把手头改动先收起来"],
+            ["git stash pop", "把收起来的改动放回来"],
+            ["git reset --soft HEAD~1", "撤销提交，改动留在工作区"],
+            ["git reset --hard [提交]", "撤销到某个提交，改动全丢，慎用"],
+            ["git revert [提交]", "撤销某个提交，用新提交抵消"],
+            ["git remote -v", "看远程地址"],
+            ["git push -u origin [分支]", "首次推送并绑定上游"],
+            ["git pull --rebase", "拉取并变基，历史更干净"],
+            ["git cherry-pick [提交]", "把某个提交摘过来"],
+            ["git blame [文件]", "看每行是谁改的"],
+            ["git reflog", "找回误删的提交"],
+            ["git clean -fd", "清掉未跟踪的文件，慎用"],
+            ["git config --global user.name \"[名字]\"", "配提交身份"]
+        ]
+    },
+    {
+        key: "docker",
+        title: "Docker",
+        aliases: ["docker", "容器", "镜像", "compose"],
+        note: "容器、镜像、compose、清理",
+        items: [
+            ["docker ps -a", "看所有容器，含已停的"],
+            ["docker images", "看本地镜像"],
+            ["docker run -d -p 8080:80 --name [名字] [镜像]", "起容器并把端口映射出来"],
+            ["docker logs -f [容器]", "实时看容器日志"],
+            ["docker exec -it [容器] sh", "进容器里执行命令"],
+            ["docker stop [容器]", "停容器"],
+            ["docker rm -f [容器]", "删容器，先强停再删"],
+            ["docker rmi [镜像]", "删镜像"],
+            ["docker inspect [容器]", "看容器的完整配置"],
+            ["docker stats", "实时看容器资源占用"],
+            ["docker compose up -d", "后台起整套编排"],
+            ["docker compose down", "停掉并删除编排容器"],
+            ["docker compose logs -f [服务]", "跟某个服务的日志"],
+            ["docker build -t [标签] .", "按 Dockerfile 构建镜像"],
+            ["docker system df", "看镜像、容器占了多少磁盘"],
+            ["docker system prune -a", "清无用容器和镜像，慎用"]
+        ]
+    },
+    {
+        key: "nginx",
+        title: "Nginx",
+        aliases: ["nginx", "反向代理", "代理"],
+        note: "配置检查、重载、日志、重启",
+        items: [
+            ["nginx -t", "检查配置语法对不对"],
+            ["nginx -T", "检查并打印完整生效配置"],
+            ["nginx -s reload", "平滑重载，不丢连接"],
+            ["nginx -s quit", "优雅退出"],
+            ["nginx -s reopen", "重开日志文件，配合切割"],
+            ["tail -f /var/log/nginx/error.log", "实时看错误日志"],
+            ["tail -f /var/log/nginx/access.log", "实时看访问日志"],
+            ["systemctl restart nginx", "整个服务重启"]
+        ]
+    }
+];
