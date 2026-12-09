@@ -56,8 +56,8 @@ if (process.argv[2] === "serve") {
 
     let resolveBoolean = input => input[0] !== "false";
 
-    if (argvObj["--port"]) config.devServer.port = resolveBoolean(argvObj["--port"]);
-    if (argvObj["--baseUrl"]) config.devServer.baseUrl = resolveBoolean(argvObj["--baseUrl"]);
+    if (argvObj["--port"]) config.devServer.port = Number(argvObj["--port"][0]) || config.devServer.port;
+    if (argvObj["--baseUrl"]) config.devServer.baseUrl = argvObj["--baseUrl"][0];
     if (argvObj["--cache"]) config.devServer.cache = resolveBoolean(argvObj["--cache"]);
     if (argvObj["--gzip"]) config.devServer.gzip = resolveBoolean(argvObj["--gzip"]);
     if (argvObj["--open"]) config.devServer.open = resolveBoolean(argvObj["--open"]);

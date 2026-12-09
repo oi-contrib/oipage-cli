@@ -99,7 +99,7 @@ module.exports = function (port, name, version, isRun) {
         // 启动
         server.listen(port);
 
-        console.log('<i> \x1b[1m\x1b[32m[' + name + '] Loopback: \x1b[36mws://localhost:' + port + '/\x1b[0m\n');
+        console.log('\x1b[1m\x1b[32m[' + name + '] Loopback: \x1b[36mws://localhost:' + port + '/\x1b[0m\n');
     }
 
     return handler;

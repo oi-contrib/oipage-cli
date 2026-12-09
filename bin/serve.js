@@ -104,11 +104,11 @@ module.exports = function (config) {
     // 全局错误捕获，防止服务器因任何未捕获的错误而停机
     // 2026年8月8日 于南宁
     process.on('uncaughtException', function (err) {
-        console.log("<i> \x1b[1m\x1b[31m[" + name + "] uncaughtException: " + err.message + "\x1b[0m " + new Date().toLocaleString());
+        console.log("\x1b[1m\x1b[31m[" + name + "] uncaughtException: " + err.message + "\x1b[0m " + new Date().toLocaleString());
         console.log(err.stack);
     });
     process.on('unhandledRejection', function (reason) {
-        console.log("<i> \x1b[1m\x1b[31m[" + name + "] unhandledRejection: " + (reason && reason.message || reason) + "\x1b[0m " + new Date().toLocaleString());
+        console.log("\x1b[1m\x1b[31m[" + name + "] unhandledRejection: " + (reason && reason.message || reason) + "\x1b[0m " + new Date().toLocaleString());
     });
 
     let Server = createServer(function (request, response) {
@@ -140,7 +140,7 @@ module.exports = function (config) {
         let urlArray = url.split("?");
         url = urlArray[0];
 
-        // 查询串：内置依赖标记、下载标记等都走这里
+        // 查询串：CJS 门面标记、下载标记等都走这里
         const query = urlArray.slice(1).join("?");
 
         // 请求的文件路径
@@ -166,7 +166,7 @@ module.exports = function (config) {
 
         // 请求拦截
         if (doIntercept(url.replace(/^\/@website/, "").replace(/^\/@modules\//, ""), isWebsite ? websiteIntercept : config.devServer.intercept, request, response, wsHandler)) {
-            console.log("<i> \x1b[1m\x1b[32m[" + name + "] intercept: " + url + '\x1b[0m ' + new Date().toLocaleString() + " " + rawIp);
+            console.log("\x1b[1m\x1b[32m[" + name + "] intercept: " + url + '\x1b[0m ' + new Date().toLocaleString() + " " + rawIp);
         } else {
 
             // 对应前置都没有找到的，默认去 node_modules 里找
@@ -204,7 +204,7 @@ module.exports = function (config) {
                 });
                 response.write("Path Traversal attack");
                 response.end();
-                console.log("<i> \x1b[1m\x1b[31m[" + name + "] Path Traversal attack, path: " + url + "\x1b[0m " + new Date().toLocaleString() + " " + rawIp);
+                console.log("\x1b[1m\x1b[31m[" + name + "] Path Traversal attack, path: " + url + "\x1b[0m " + new Date().toLocaleString() + " " + rawIp);
                 return;
             }
 
@@ -256,6 +256,7 @@ module.exports = function (config) {
 
                     // 与if-none-match配合使用，做缓存验证
                     // ETag 包含 gzip 标志，确保 gzip 配置变化时缓存正确失效
+                    // 同时包含 CJS 门面标志，避免门面与原文件共用缓存
                     'ETag': '"' + fileInfo.mtime.getTime() + (gzip ? '-gz' : '') + (isCjsShim ? '-cjs' : '') + '"',
 
                     // 告知代理/缓存：响应内容会根据 Accept-Encoding 不同而变化
@@ -280,7 +281,7 @@ module.exports = function (config) {
                     if (lastModified === ifModifiedSince && etagMatch) {
                         response.writeHead(304, responseHeader);
                         response.end();
-                        console.log("<i> \x1b[1m\x1b[32m[" + name + "] Cache File: " + url + "\x1b[0m " + new Date().toLocaleString() + " \x1b[33m\x1b[1m304\x1b[0m" + (isXHR ? " \x1b[33m\x1b[1m" + request.method + "\x1b[0m" : "") + " " + rawIp);
+                        console.log("\x1b[1m\x1b[32m[" + name + "] Cache File: " + url + "\x1b[0m " + new Date().toLocaleString() + " \x1b[33m\x1b[1m304\x1b[0m" + (isXHR ? " \x1b[33m\x1b[1m" + request.method + "\x1b[0m" : "") + " " + rawIp);
                         return;
                     }
                 }
@@ -312,7 +313,7 @@ module.exports = function (config) {
                     response.write(body);
                     response.end();
 
-                    console.log("<i> \x1b[1m\x1b[32m[" + name + "] " + sendType + " CJS File: " + url + '\x1b[0m ' + new Date().toLocaleString() + (shouldGzip ? " \x1b[33m\x1b[1mgzip\x1b[0m" : "") + " " + rawIp);
+                    console.log("\x1b[1m\x1b[32m[" + name + "] " + sendType + " CJS File: " + url + '\x1b[0m ' + new Date().toLocaleString() + (shouldGzip ? " \x1b[33m\x1b[1mgzip\x1b[0m" : "") + " " + rawIp);
                     return;
                 }
 
@@ -373,7 +374,7 @@ module.exports = function (config) {
                             'Server': 'Powered by ' + name + '@' + version
                         });
                         response.end("Module resolve error: " + (error && error.message || error));
-                        console.log("<i> \x1b[1m\x1b[31m[" + name + "] resolve error: " + url + " -> " + (error && error.message || error) + "\x1b[0m " + new Date().toLocaleString() + " " + rawIp);
+                        console.log("\x1b[1m\x1b[31m[" + name + "] resolve error: " + url + " -> " + (error && error.message || error) + "\x1b[0m " + new Date().toLocaleString() + " " + rawIp);
                         return;
                     }
                 }
@@ -387,7 +388,7 @@ module.exports = function (config) {
                     // 读流出错（文件被删除、符号链接指向目录等）时结束响应，避免客户端悬挂
                     // 2026年11月25日 于南京
                     stream.on("error", error => {
-                        console.log("<i> \x1b[1m\x1b[31m[" + name + "] stream error: " + url + " -> " + error.message + "\x1b[0m");
+                        console.log("\x1b[1m\x1b[31m[" + name + "] stream error: " + url + " -> " + error.message + "\x1b[0m");
 
                         if (!response.headersSent) {
                             response.writeHead(500, {
@@ -414,7 +415,7 @@ module.exports = function (config) {
                     }
                 }
 
-                console.log("<i> \x1b[1m\x1b[32m[" + name + "] " + sendType + " File: " + url + '\x1b[0m ' + new Date().toLocaleString() + (shouldGzip ? " \x1b[33m\x1b[1mgzip\x1b[0m" : "") + (isXHR ? " \x1b[33m\x1b[1m" + request.method + "\x1b[0m" : "") + " " + rawIp);
+                console.log("\x1b[1m\x1b[32m[" + name + "] " + sendType + " File: " + url + '\x1b[0m ' + new Date().toLocaleString() + (shouldGzip ? " \x1b[33m\x1b[1mgzip\x1b[0m" : "") + (isXHR ? " \x1b[33m\x1b[1m" + request.method + "\x1b[0m" : "") + " " + rawIp);
             }
 
             // 否则就是404
@@ -437,19 +438,19 @@ module.exports = function (config) {
     let networkValue = network();
 
     // 打印成功提示
-    console.log('<i> \x1b[1m\x1b[32m[' + name + '] Project is running at:\x1b[0m');
-    console.log('<i> \x1b[1m\x1b[32m[' + name + '] Loopback: \x1b[36mhttp://localhost:' + port + '/\x1b[0m');
-    for (let ipv4Item of networkValue.IPv4) console.log('<i> \x1b[1m\x1b[32m[' + name + '] On Your Network (IPv4):\x1b[36m http://' + ipv4Item.address + ':' + port + '/\x1b[0m');
-    for (let ipv6Item of networkValue.IPv6) console.log('<i> \x1b[1m\x1b[32m[' + name + '] On Your Network (IPv6): \x1b[36mhttp://[' + ipv6Item.address + ']:' + port + '/\x1b[0m');
-    console.log('<i> \x1b[1m\x1b[32m[' + name + '] Content not from ' + (config.name || "OIPage") + ' is served from \x1b[36m"' + basePath + '" \x1b[0mdirectory');
+    console.log('\x1b[1m\x1b[32m[' + name + '] Project is running at:\x1b[0m');
+    console.log('\x1b[1m\x1b[32m[' + name + '] Loopback: \x1b[36mhttp://localhost:' + port + '/\x1b[0m');
+    for (let ipv4Item of networkValue.IPv4) console.log('\x1b[1m\x1b[32m[' + name + '] On Your Network (IPv4):\x1b[36m http://' + ipv4Item.address + ':' + port + '/\x1b[0m');
+    for (let ipv6Item of networkValue.IPv6) console.log('\x1b[1m\x1b[32m[' + name + '] On Your Network (IPv6): \x1b[36mhttp://[' + ipv6Item.address + ']:' + port + '/\x1b[0m');
+    console.log('\x1b[1m\x1b[32m[' + name + '] Content not from ' + (config.name || "OIPage") + ' is served from \x1b[36m"' + basePath + '" \x1b[0mdirectory');
 
     if (typeof config.devServer.open === "string" || config.devServer.open) {
         let url = 'http://localhost:' + port + "/" + (typeof config.devServer.open === "string" ? config.devServer.open : "");
         openBrowser(url);
-        console.log('<i> \x1b[1m\x1b[32m[' + name + '] Open: \x1b[36m' + url + '\x1b[0m');
+        console.log('\x1b[1m\x1b[32m[' + name + '] Open: \x1b[36m' + url + '\x1b[0m');
     }
 
-    if (!cache) console.log('<i> \x1b[1m\x1b[32m[' + name + '] Cancel 304 Cache!\x1b[0m');
-    if (gzip) console.log('<i> \x1b[1m\x1b[32m[' + name + '] Gzip Compression: \x1b[36menabled\x1b[0m');
+    if (!cache) console.log('\x1b[1m\x1b[32m[' + name + '] Cancel 304 Cache!\x1b[0m');
+    if (gzip) console.log('\x1b[1m\x1b[32m[' + name + '] Gzip Compression: \x1b[36menabled\x1b[0m');
     console.log('\n' + (config.name || "OIPage") + ' ' + version + ' compiled \x1b[1m\x1b[32msuccessfully\x1b[0m in ' + (new Date().valueOf() - startTime) + ' ms\n');
 };

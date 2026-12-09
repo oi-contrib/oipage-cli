@@ -45,3 +45,32 @@ v0.3.0:
           快速笔记
         2、devServer
            * 支持gzip
+v1.0.0:
+    date:
+    changes:
+      - 优化改造
+        1、服务器兼容新一代模块导出方式
+          * 新增 package.json exports 字段解析
+            支持条件导出（browser/import/require/default）、子路径与通配（如 "./src/*"），
+            只有 exports 没有 main 的包也能正常解析（如 @auipage/core）
+          * 保留旧包兼容：exports → module → main → browser → index.js 回退链
+          * 没有 ESM 产物的包（UMD/CJS，如 zipaper、vislite）自动生成 CommonJS 门面
+            引用点改写为「默认导入 + 解构」，命名导入、默认导入、命名空间导入都能用
+          * import 解析不再依赖正则单行匹配
+            覆盖 import / export ... from / export * from / export * as ns from / 动态 import / 副作用 import，
+            且只在代码区替换，字符串、模板、注释里的同名文本不会误改
+          * 内置网站固定使用命令行工具自带的依赖（URL 带 oipage=cli 标记）
+            工程里安装的同名包不会顶掉它；工程页面仍优先使用工程自己的依赖
+          * 新增 devServer.conditions 自定义导出条件
+          * 新增 devServer.define，支持 DefinePlugin 式常量替换（默认注入 process.env.NODE_ENV）
+          * 补齐 mjs/cjs/map/wasm 等 MIME，ts 不再按 video/mp2t 返回
+          * 目录请求不再按文件流读取，符号链接指向的包目录不再导致请求挂起
+          同步废弃：ZipaperIntercept、VISLiteIntercept（已过时，不再需要）
+        2、已知边界
+          * export * from "CommonJS 包" 无法静态展开，保留原样并打印告警
+          * 动态 import 一个 CommonJS 包时只能拿到 { default: module.exports }
+          * 超过 10MB 的 JS 走流式传输，不做 import 解析
+      - 新增功能
+        1、oipage-cli notebook 从 1 条扩充为 7 类 122 条常用命令
+          * Linux 22 条、macOS 14 条、Windows 17 条、MySQL 19 条、Git 26 条、Docker 16 条、Nginx 8 条
+          * 不带参数看分类，给分类名看整组，给关键词全量搜（命令与说明都参与匹配），all 全部打印
