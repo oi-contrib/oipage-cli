@@ -67,6 +67,13 @@ module.exports = function (config) {
     const port = +config.devServer.port; // 端口号
     const basePath = resolve((/^\./.test(config.devServer.baseUrl)) ? join(process.cwd(), config.devServer.baseUrl) : config.devServer.baseUrl); // 服务器根路径
 
+    // 允许访问的根目录：服务器根目录、命令行当前目录、命令行工具自身的 node_modules
+    const cliRoot = resolve(__dirname, "..");
+    const cliModules = join(cliRoot, "node_modules");
+
+    // /@modules/ 的候选根目录（先工程，再命令行工具自身，保证内置网站能拿到自带依赖）
+    const moduleRoots = [join(process.cwd(), "node_modules"), cliModules];
+
     // 模块导出条件（对齐打包器的默认顺序）
     const conditions = Array.isArray(config.devServer.conditions) && config.devServer.conditions.length
         ? config.devServer.conditions
@@ -133,6 +140,9 @@ module.exports = function (config) {
         let urlArray = url.split("?");
         url = urlArray[0];
 
+        // 查询串：内置依赖标记、下载标记等都走这里
+        const query = urlArray.slice(1).join("?");
+
         // 请求的文件路径
         let filePath;
 
@@ -159,17 +169,34 @@ module.exports = function (config) {
             console.log("<i> \x1b[1m\x1b[32m[" + name + "] intercept: " + url + '\x1b[0m ' + new Date().toLocaleString() + " " + rawIp);
         } else {
 
-            // 对应前置都没有找到的，默认去当前命令行找
-            // 2026年4月13日 于南京
+            // 对应前置都没有找到的，默认去 node_modules 里找
+            // 默认先找命令行当前目录，再找命令行工具自身
+            // 带 oipage=cli 标记时反过来：内置网站的依赖必须取命令行工具自带的那一份
+            // 2026年4月13日 于南京 / 2026年11月25日 于南京
             if (/^\/@modules\//.test(url)) {
-                filePath = join(process.cwd(), url.replace(/^\/@modules\//, "node_modules/"))
+                const modulePath = url.replace(/^\/@modules\//, "");
+                const preferCliModule = /(^|&)oipage=cli($|&)/.test(query);
+                const roots = preferCliModule ? [cliModules].concat(moduleRoots) : moduleRoots;
+
+                filePath = null;
+                for (const root of roots) {
+                    const candidate = resolve(join(root, modulePath));
+                    if (existsSync(candidate)) {
+                        filePath = candidate;
+                        break;
+                    }
+                }
+
+                // 都没找到时保留一个候选，交给后面的 404 逻辑
+                if (!filePath) filePath = resolve(join(roots[0], modulePath));
             }
 
             // 禁止访问沙箱外文件，路径穿越拦截
             // 2026年8月8日 于南宁
-            if ((!(filePath.startsWith(basePath + sep) || filePath === basePath) &&
-                !(filePath.startsWith(process.cwd() + sep) || filePath === process.cwd())
-            ) || filePath.includes('\0')) {
+            const allowedRoots = [basePath, process.cwd(), cliModules];
+            const isAllowed = allowedRoots.some(root => filePath === root || filePath.startsWith(root + sep));
+
+            if (!isAllowed || filePath.includes('\0')) {
                 response.writeHead(403, {
                     'Content-Type': buildContentType("text/plain"),
                     'Access-Control-Allow-Origin': '*',
