@@ -1,5 +1,5 @@
 const { openSync, readSync, closeSync } = require("fs");
-const mineTypes = require("../data/mineTypes.json");
+const mimeTypes = require("../data/mimeTypes.json");
 
 // 读取文件头部用于判断的字节数
 const CHECK_BYTES = 4096;
@@ -25,7 +25,7 @@ const TEXT_TYPES = new Set([
  */
 function isBinaryByExtension(filepath) {
     const dotName = (filepath.match(/\.([^.]+)$/) || [])[1] || "";
-    const fileType = mineTypes[dotName];
+    const fileType = mimeTypes[dotName];
 
     if (!fileType) {
         // 未知类型默认视为二进制

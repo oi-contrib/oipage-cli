@@ -1,7 +1,7 @@
 const { readdirSync, lstatSync, readFileSync, statSync } = require("fs");
 const { join } = require("path");
 const { formatByte, formatTime } = require("./format");
-const mineTypes = require("../data/mineTypes.json");
+const mimeTypes = require("../data/mimeTypes.json");
 
 // HTML 实体转义，防止 XSS
 function escapeHtml(str) {
@@ -82,7 +82,7 @@ module.exports = function (filePath, url, website, name, rawIp) {
                 ${formatTime(statObj.mtime)}
             </th>
             <th>
-                ${mineTypes[dotName] || "text/plain"}
+                ${mimeTypes[dotName] || "text/plain"}
             </th>
             <th>
             ${formatByte(statObj.size)}

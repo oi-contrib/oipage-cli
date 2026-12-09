@@ -4,7 +4,7 @@ const { createServer } = require('http');
 const { gzipSync, createGzip } = require("zlib");
 const packageValue = require("../package.json");
 const network = require("./tools/network.js");
-const mineTypes = require("./data/mineTypes.json");
+const mimeTypes = require("./data/mimeTypes.json");
 const resolveImportFactory = require("./tools/resolveImport.js");
 const openBrowser = require("./tools/openBrowser.js");
 const { doIntercept } = require("./intercept.js");
@@ -166,7 +166,7 @@ module.exports = function (config) {
                 let isXHR = headers["sec-fetch-dest"] === "empty";
 
                 let dotName = (filePath.match(/\.([^.]+)$/) || [])[1] || "";
-                let fileType = mineTypes[dotName]; // 文件类型
+                let fileType = mimeTypes[dotName]; // 文件类型
                 let fileInfo = statSync(filePath);
 
                 let fileModifiedTime = new Date(fileInfo.mtime).toGMTString();
