@@ -1,5 +1,5 @@
 const { join, resolve, sep } = require("path");
-const { existsSync, lstatSync, statSync, createReadStream, readFileSync } = require("fs");
+const { existsSync, statSync, createReadStream, readFileSync } = require("fs");
 const { createServer } = require('http');
 const { gzipSync, createGzip } = require("zlib");
 const packageValue = require("../package.json");
@@ -208,8 +208,27 @@ module.exports = function (config) {
                 return;
             }
 
+            // 目录请求：先尝试目录下的 index，再走 404（不能直接按文件流读取）
+            // 2026年11月25日 于南京
+            let fileStat = existsSync(filePath) ? statSync(filePath) : null;
+
+            if (fileStat && fileStat.isDirectory()) {
+                let indexFile = null;
+
+                for (const indexName of ["index.html", "index.js"]) {
+                    const candidate = join(filePath, indexName);
+                    if (existsSync(candidate) && statSync(candidate).isFile()) {
+                        indexFile = candidate;
+                        break;
+                    }
+                }
+
+                filePath = indexFile;
+                fileStat = indexFile ? statSync(filePath) : null;
+            }
+
             // 如果存在且是文件
-            if (existsSync(filePath) && !lstatSync(filePath).isDirectory()) {
+            if (fileStat && fileStat.isFile()) {
 
                 // 判断是否是请求而无需进一步解析
                 // 2025年12月5日 于南京
@@ -302,64 +321,96 @@ module.exports = function (config) {
                 if (fileInfo.size < 10 * 1024 * 1024 && !isBinary(filePath)) {
                     const isDownload = query.split("&").includes("download");
 
-                    let { source, resolveImport } = resolveImportFactory(basePath, filePath, entry, isWebsite ? websiteIntercept : config.devServer.intercept, isDownload, isWebsite)
+                    try {
+                        let { source, resolveImport } = resolveImportFactory(basePath, filePath, entry, isWebsite ? websiteIntercept : config.devServer.intercept, isDownload, isWebsite)
 
-                    // 只处理非下载文件
-                    // 过大的也不进行处理
-                    // （对website无效）
-                    if (!isDownload) {
-                        let loaders = isWebsite ? websiteLoader : config.module;
+                        // 只处理非下载文件
+                        // 过大的也不进行处理
+                        // （对website无效）
+                        if (!isDownload) {
+                            let loaders = isWebsite ? websiteLoader : config.module;
 
-                        for (let i = 0; i < loaders.rules.length; i++) {
-                            if (loaders.rules[i].test.test(filePath)) {
-                                source = loaders.rules[i].use.call({
-                                    root: basePath, // 服务器根路径
-                                    path: filePath.replace(basePath, ""), // 文件相对路径
-                                    entry, // 是否是浏览器地址栏直接访问
-                                    setFileType(_fileType) { // 设置文件类型
-                                        fileType = _fileType;
-                                        responseHeader['Content-Type'] = buildContentType(_fileType);
-                                    }
-                                }, source);
-                                break;
+                            for (let i = 0; i < loaders.rules.length; i++) {
+                                if (loaders.rules[i].test.test(filePath)) {
+                                    source = loaders.rules[i].use.call({
+                                        root: basePath, // 服务器根路径
+                                        path: filePath.replace(basePath, ""), // 文件相对路径
+                                        entry, // 是否是浏览器地址栏直接访问
+                                        setFileType(_fileType) { // 设置文件类型
+                                            fileType = _fileType;
+                                            responseHeader['Content-Type'] = buildContentType(_fileType);
+                                        }
+                                    }, source);
+                                    break;
+                                }
                             }
+
                         }
 
+                        // 类似 DefinePlugin 的替换，只对 js 文本生效
+                        if (fileType === "application/javascript") {
+                            source = applyDefine(source + "");
+                        }
+
+                        sendType = "Read";
+                        let body = isXHR ? source : resolveImport(source, fileType !== "application/javascript");
+
+                        // gzip 压缩后发送（需要重新判断 fileType，因为 loader 可能修改了它）
+                        if (shouldGzip && compressibleTypes.has(fileType)) {
+                            responseHeader['Content-Encoding'] = 'gzip';
+                            body = gzipSync(Buffer.from(body));
+                        }
+
+                        response.writeHead(200, responseHeader);
+                        response.write(body);
+                        response.end();
+                    } catch (error) {
+                        // 解析失败时给出可读的 500，而不是让客户端一直等待
+                        // 2026年11月25日 于南京
+                        response.writeHead(500, {
+                            'Content-Type': buildContentType("text/plain"),
+                            'Access-Control-Allow-Origin': '*',
+                            'Server': 'Powered by ' + name + '@' + version
+                        });
+                        response.end("Module resolve error: " + (error && error.message || error));
+                        console.log("<i> \x1b[1m\x1b[31m[" + name + "] resolve error: " + url + " -> " + (error && error.message || error) + "\x1b[0m " + new Date().toLocaleString() + " " + rawIp);
+                        return;
                     }
-
-                    // 类似 DefinePlugin 的替换，只对 js 文本生效
-                    if (fileType === "application/javascript") {
-                        source = applyDefine(source + "");
-                    }
-
-                    sendType = "Read";
-                    let body = isXHR ? source : resolveImport(source, fileType !== "application/javascript");
-
-                    // gzip 压缩后发送（需要重新判断 fileType，因为 loader 可能修改了它）
-                    if (shouldGzip && compressibleTypes.has(fileType)) {
-                        responseHeader['Content-Encoding'] = 'gzip';
-                        body = gzipSync(Buffer.from(body));
-                    }
-
-                    response.writeHead(200, responseHeader);
-                    response.write(body);
-                    response.end();
                 }
 
                 // 对于大文件，使用流读取
                 else {
                     sendType = "Stream";
 
+                    const stream = createReadStream(filePath);
+
+                    // 读流出错（文件被删除、符号链接指向目录等）时结束响应，避免客户端悬挂
+                    // 2026年11月25日 于南京
+                    stream.on("error", error => {
+                        console.log("<i> \x1b[1m\x1b[31m[" + name + "] stream error: " + url + " -> " + error.message + "\x1b[0m");
+
+                        if (!response.headersSent) {
+                            response.writeHead(500, {
+                                'Content-Type': buildContentType("text/plain"),
+                                'Access-Control-Allow-Origin': '*',
+                                'Server': 'Powered by ' + name + '@' + version
+                            });
+                            response.end("Stream error: " + error.message);
+                        } else {
+                            response.destroy();
+                        }
+                    });
+
                     if (shouldGzip) {
                         // gzip 流式压缩：文件大小变化，不能设置 Content-Length
                         responseHeader['Content-Encoding'] = 'gzip';
                         response.writeHead(200, responseHeader);
-                        createReadStream(filePath).pipe(createGzip()).pipe(response);
+                        stream.pipe(createGzip()).pipe(response);
                     } else {
                         responseHeader['Content-Length'] = fileInfo.size
 
                         response.writeHead(200, responseHeader);
-                        createReadStream(filePath).pipe(response);
+                        stream.pipe(response);
                     }
                 }
 
