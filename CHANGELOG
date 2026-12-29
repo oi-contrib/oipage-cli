@@ -45,3 +45,8 @@ v0.3.0:
           快速笔记
         2、devServer
            * 支持gzip
+v0.3.1:
+    date:2026-12-29
+    changes:
+      - 修复bug
+        1、修复--port和--open参数解析错误

@@ -54,13 +54,30 @@ if (process.argv[2] === "serve") {
         }
     }
 
+    // 布尔型参数：无值视为 true，显式传 false 视为 false
     let resolveBoolean = input => input[0] !== "false";
 
-    if (argvObj["--port"]) config.devServer.port = resolveBoolean(argvObj["--port"]);
-    if (argvObj["--baseUrl"]) config.devServer.baseUrl = resolveBoolean(argvObj["--baseUrl"]);
+    // 数值型参数：取首元素转数字，非法值回退默认端口
+    let resolveNumber = input => {
+        let value = Number(input[0]);
+        return Number.isFinite(value) ? value : config.devServer.port;
+    };
+
+    // 字符串型参数：取首元素字符串；无值视为 true（布尔开关用法）
+    let resolveString = input => input.length ? input[0] : true;
+
+    // open 混合类型：无值为 true，显式 false 关闭，其余值视为打开路径
+    let resolveOpen = input => {
+        if (!input.length) return true;
+        if (input[0] === "false") return false;
+        return input[0];
+    };
+
+    if (argvObj["--port"]) config.devServer.port = resolveNumber(argvObj["--port"]);
+    if (argvObj["--baseUrl"]) config.devServer.baseUrl = resolveString(argvObj["--baseUrl"]);
     if (argvObj["--cache"]) config.devServer.cache = resolveBoolean(argvObj["--cache"]);
     if (argvObj["--gzip"]) config.devServer.gzip = resolveBoolean(argvObj["--gzip"]);
-    if (argvObj["--open"]) config.devServer.open = resolveBoolean(argvObj["--open"]);
+    if (argvObj["--open"]) config.devServer.open = resolveOpen(argvObj["--open"]);
     if (argvObj["--website"]) config.devServer.website = resolveBoolean(argvObj["--website"]);
 
     require("./serve.js")(config);
